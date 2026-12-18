@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -64,10 +65,29 @@ func (b *bot) save() error {
 	return os.Rename(f.Name(), b.file)
 }
 
+func parseArgs(args []string) (string, bool, error) {
+	var path string
+	var insecure bool
+	for _, arg := range args {
+		switch {
+		case arg == "--gorzdrav-insecure-skip-verify":
+			insecure = true
+		case arg == "" || strings.HasPrefix(arg, "-") || path != "":
+			return "", false, errors.New("usage: checkbot [--gorzdrav-insecure-skip-verify] [config.json]")
+		default:
+			path = arg
+		}
+	}
+	if path == "" {
+		path = "config.json"
+	}
+	return path, insecure, nil
+}
+
 func main() {
-	path := "config.json"
-	if len(os.Args) > 1 {
-		path = os.Args[1]
+	path, insecure, err := parseArgs(os.Args[1:])
+	if err != nil {
+		log.Fatal(err)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -87,9 +107,12 @@ func main() {
 	if token == "" {
 		log.Fatal("BOT_TOKEN required")
 	}
-	tgClient, apiClient, err := clients(c.Proxy)
+	tgClient, apiClient, err := clients(c.Proxy, insecure)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if insecure {
+		log.Print("WARNING: TLS certificate verification disabled for gorzdrav.spb.ru")
 	}
 	b := bot{
 		users:   make(map[int64]profile),
