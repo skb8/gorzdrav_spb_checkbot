@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
-	"net/http"
 	"os"
 	"path/filepath"
 	"time"
@@ -14,6 +13,7 @@ type config struct {
 	Allowed []int64 `json:"allowed_telegram_ids"`
 	Seconds int     `json:"check_interval_seconds"`
 	State   string  `json:"state_file"`
+	Proxy   string  `json:"gorzdrav_proxy"`
 }
 
 func (c config) validate() error {
@@ -87,12 +87,16 @@ func main() {
 	if token == "" {
 		log.Fatal("BOT_TOKEN required")
 	}
+	tgClient, apiClient, err := clients(c.Proxy)
+	if err != nil {
+		log.Fatal(err)
+	}
 	b := bot{
 		users:   make(map[int64]profile),
 		allowed: make(map[int64]bool),
 		menus:   make(map[int64]*menu),
-		tg:      telegram{"https://api.telegram.org/bot" + token + "/", &http.Client{Timeout: 40 * time.Second}},
-		api:     &service{base: "https://gorzdrav.spb.ru/_api/api/v2", client: &http.Client{Timeout: 12 * time.Second}},
+		tg:      telegram{"https://api.telegram.org/bot" + token + "/", tgClient},
+		api:     &service{base: "https://gorzdrav.spb.ru/_api/api/v2", client: apiClient},
 		file:    c.State,
 	}
 	for _, id := range c.Allowed {

@@ -58,7 +58,7 @@ func (s *service) get(path string) ([]record, error) {
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, networkError("Gorzdrav", err)
 	}
 	defer resp.Body.Close()
 	if v := resp.Header.Get("token"); v != "" {
@@ -171,7 +171,7 @@ func (tg telegram) call(method string, payload any, result any) error {
 	resp, err := tg.client.Post(tg.base+method, "application/json", bytes.NewReader(body))
 	if err != nil {
 		// Network errors can include the bot token in the URL.
-		return errors.New("Telegram unavailable")
+		return networkError("Telegram", err)
 	}
 	defer resp.Body.Close()
 	var reply struct {

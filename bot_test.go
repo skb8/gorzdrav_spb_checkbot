@@ -28,7 +28,7 @@ func testBot(t *testing.T, handler http.HandlerFunc) *bot {
 
 func TestConfig(t *testing.T) {
 	for _, ids := range [][]int64{nil, {}, {0}, {-1}, {1, 0}, {42}, {42, 43}} {
-		c := config{ids, 60, "state.json"}
+		c := config{Allowed: ids, Seconds: 60, State: "state.json"}
 		want := len(ids) > 0 && ids[0] == 42
 		if (c.validate() == nil) != want {
 			t.Errorf("unexpected validation for %v", ids)

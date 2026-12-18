@@ -1,5 +1,6 @@
 {
   "allowed_telegram_ids": [123456789, 987654321],
   "check_interval_seconds": 120,
-  "state_file": "state.json"
+  "state_file": "state.json",
+  "gorzdrav_proxy": ""
 }
