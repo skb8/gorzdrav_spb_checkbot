@@ -1,0 +1,127 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+type config struct {
+	Allowed []int64 `json:"allowed_telegram_ids"`
+	Seconds int     `json:"check_interval_seconds"`
+	State   string  `json:"state_file"`
+}
+
+func (c config) validate() error {
+	if len(c.Allowed) == 0 || c.Seconds < 10 || c.Seconds > 86400 || c.State == "" {
+		return errors.New("check allowed_telegram_ids, check_interval_seconds (10..86400) and state_file")
+	}
+	for _, id := range c.Allowed {
+		if id <= 0 {
+			return errors.New("Telegram user IDs must be positive")
+		}
+	}
+	return nil
+}
+
+type profile struct {
+	Target target
+	On     bool
+	Days   int
+	Seen   time.Time
+}
+
+type bot struct {
+	users   map[int64]profile
+	allowed map[int64]bool
+	menus   map[int64]*menu
+	tg      telegram
+	api     *service
+	file    string
+}
+
+func (b *bot) save() error {
+	data, err := json.Marshal(b.users)
+	if err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(b.file), ".checkbot-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), b.file)
+}
+
+func main() {
+	path := "config.json"
+	if len(os.Args) > 1 {
+		path = os.Args[1]
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	var c config
+	if err := json.Unmarshal(data, &c); err != nil {
+		log.Fatal(err)
+	}
+	if err := c.validate(); err != nil {
+		log.Fatal(err)
+	}
+	token := os.Getenv("BOT_TOKEN")
+	if token == "" {
+		log.Fatal("BOT_TOKEN required")
+	}
+	b := bot{
+		users:   make(map[int64]profile),
+		allowed: make(map[int64]bool),
+		menus:   make(map[int64]*menu),
+		tg:      telegram{"https://api.telegram.org/bot" + token + "/", &http.Client{Timeout: 40 * time.Second}},
+		api:     &service{base: "https://gorzdrav.spb.ru/_api/api/v2", client: &http.Client{Timeout: 12 * time.Second}},
+		file:    c.State,
+	}
+	for _, id := range c.Allowed {
+		b.allowed[id] = true
+	}
+	data, err = os.ReadFile(b.file)
+	if err == nil {
+		if err := json.Unmarshal(data, &b.users); err != nil || b.users == nil {
+			log.Fatal("invalid state file")
+		}
+	} else if !os.IsNotExist(err) {
+		log.Fatal(err)
+	}
+	for id := range b.users {
+		if !b.allowed[id] {
+			delete(b.users, id)
+		}
+	}
+	if err := b.save(); err != nil {
+		log.Fatal(err)
+	}
+	updates := make(chan update)
+	go b.tg.poll(updates)
+	ticker := time.NewTicker(time.Duration(c.Seconds) * time.Second)
+	defer ticker.Stop()
+	b.check(time.Now())
+	for {
+		select {
+		case u := <-updates:
+			b.handle(u)
+		case <-ticker.C:
+			b.check(time.Now())
+		}
+	}
+}
