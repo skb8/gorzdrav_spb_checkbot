@@ -1,0 +1,20 @@
+[Unit]
+Description=Gorzdrav SPb Telegram checker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=checkbot
+WorkingDirectory=/var/lib/checkbot
+EnvironmentFile=/etc/checkbot.env
+ExecStart=/usr/local/bin/checkbot /etc/checkbot.json
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

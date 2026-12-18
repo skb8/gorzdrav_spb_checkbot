@@ -1,0 +1,10 @@
+/config.json
+/state.json
+/.env
+/data/
+/checkbot
+/dist/
+*.db
+*.db-*
+*.sqlite*
+.checkbot-*

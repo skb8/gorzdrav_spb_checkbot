@@ -80,6 +80,9 @@ func main() {
 	if err := c.validate(); err != nil {
 		log.Fatal(err)
 	}
+	if filepath.Clean(c.State) == filepath.Clean(path) {
+		log.Fatal("state_file must differ from config")
+	}
 	token := os.Getenv("BOT_TOKEN")
 	if token == "" {
 		log.Fatal("BOT_TOKEN required")
